@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions  ChatSession[]
+}
+
+model ChatSession {
+  id        String        @id @default(uuid())
+  title     String
+  userId    String?
+  user      User?         @relation(fields: [userId], references: [id])
+  messages  ChatMessage[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model ChatMessage {
+  id             String          @id @default(uuid())
+  role           String          // stored as string, maps to MessageRole enum
+  content        String
+  sessionId      String
+  session        ChatSession     @relation(fields: [sessionId], references: [id])
+  relatedAssetId String?
+  relatedAsset   GeneratedAsset? @relation(fields: [relatedAssetId], references: [id])
+  timestamp      DateTime        @default(now())
+}
+
+model GeneratedAsset {
+  id          String        @id @default(uuid())
+  type        String        // stored as string, maps to AssetType enum
+  url         String?
+  data        Json?
+  description String
+  createdAt   DateTime      @default(now())
+  messages    ChatMessage[]
+}
+
+model KnowledgeDocument {
+  id         String   @id @default(uuid())
+  name       String
+  content    String   @db.Text
+  uploadedAt DateTime @default(now())
+}
