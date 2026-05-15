@@ -1,26 +1,172 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# ============================================================
+# Maritime AI Commander — Root .gitignore
+# Covers: frontend (Vite/React/TS) + backend (Python RAG)
+# ============================================================
 
-node_modules
-dist
-dist-ssr
-*.local
+
+# ============================================================
+# 🔑 SECRETS & ENVIRONMENT — NEVER COMMIT THESE
+# ============================================================
 .env
-.env.*.local
+.env.*
+!.env.example          # Allow example env templates
+*.pem
+*.key
+*.p12
+*.pfx
 
-# Editor directories and files
+
+# ============================================================
+# 📦 FRONTEND — Node / Vite / React
+# ============================================================
+
+# Dependencies
+frontend/node_modules/
+
+# Build output
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+
+# Vite cache
+frontend/.cache/
+
+# TypeScript build info
+frontend/tsconfig.tsbuildinfo
+frontend/*.tsbuildinfo
+
+# Logs
+frontend/logs/
+frontend/*.log
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/pnpm-debug.log*
+
+
+# ============================================================
+# 🐍 BACKEND — Python RAG Server
+# ============================================================
+
+# Virtual environment (various tool conventions)
+backend/**/.venv/
+backend/**/venv/
+backend/**/env/
+backend/**/.env/
+backend/**/.conda/
+
+# Python bytecode & caches
+backend/**/__pycache__/
+backend/**/*.py[cod]
+backend/**/*.pyo
+backend/**/*.pyd
+backend/**/*.pyc
+backend/**/.mypy_cache/
+backend/**/.ruff_cache/
+backend/**/.pytest_cache/
+backend/**/.hypothesis/
+
+# Distribution / packaging
+backend/**/build/
+backend/**/dist/
+backend/**/*.egg-info/
+backend/**/*.egg
+backend/**/.eggs/
+
+# Test artifacts
+backend/**/.coverage
+backend/**/.coverage.*
+backend/**/coverage.xml
+backend/**/htmlcov/
+backend/**/nosetests.xml
+backend/**/pytest.xml
+
+# Jupyter notebooks (if any)
+backend/**/.ipynb_checkpoints/
+backend/**/*.ipynb_checkpoints
+
+
+# ============================================================
+# 🧠 RAG / AI — Runtime Data (Do NOT commit)
+# ============================================================
+
+# Vector database persisted on disk (can be 100s of MB)
+backend/rag/vectorstore/chroma_data/
+backend/rag/vectorstore/__pycache__/
+
+# Ingested source documents (large PDFs — redistribute separately)
+backend/rag/data/
+
+# Test/sample data PDFs
+backend/rag/testdata/
+
+
+# ============================================================
+# 🖥️ OPERATING SYSTEM
+# ============================================================
+
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+
+# ============================================================
+# 🛠️ EDITORS & IDEs
+# ============================================================
+
+# VSCode (allow shared settings)
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+!.vscode/settings.json
+!.vscode/launch.json
+
+# JetBrains (PyCharm, WebStorm, etc.)
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Vim / Emacs
 *.suo
+*.sw?
+*.sln
 *.ntvs*
 *.njsproj
-*.sln
-*.sw?
+[._]*.s[a-v][a-z]
+[._]*.sw[a-p]
+Session.vim
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+
+# ============================================================
+# 📋 LOGS & TEMP FILES
+# ============================================================
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+.cache/
+tmp/
+temp/
+node_modules
