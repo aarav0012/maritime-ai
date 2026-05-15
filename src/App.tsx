@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useRef } from 'react';
-import { Avatar3D } from './components/Avatar3D';
+import { AiCoreVisualizer } from './components/AiCoreVisualizer';
 import { AssetDisplay } from './components/AssetDisplay';
 import { AdminPanel } from './components/AdminPanel';
 import { Header } from './components/Header';
@@ -143,7 +143,7 @@ export default function App() {
       
       {/* 3D SCENE */}
       <div className="absolute inset-0 z-0">
-        <Avatar3D 
+        <AiCoreVisualizer 
           state={
             appState.isSpeaking ? 'speaking' 
             : userIsSpeaking ? 'listening' 

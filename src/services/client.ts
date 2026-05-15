@@ -1,6 +1,7 @@
-import { LiveServerMessage, Modality } from "@google/genai";
+import { LiveServerMessage, Modality, Type } from "@google/genai";
 import { ai, checkApiKey } from './config';
 import { createPcmBlob, base64ToPCM, downsampleTo16k } from './audio';
+import { searchKnowledgeBase } from './rag';
 import { BASE_INSTRUCTION_RAG, BASE_INSTRUCTION_STANDARD, VISUAL_PROTOCOL } from './prompts';
 
 export enum ConnectionState {
@@ -14,6 +15,7 @@ export class MaritimeLiveClient {
   public state: ConnectionState = ConnectionState.DISCONNECTED;
   
   private sessionPromise: Promise<any> | null = null;
+  private session: any = null;
   private inputContext: AudioContext | null = null;
   private inputSource: MediaStreamAudioSourceNode | null = null;
   private processor: ScriptProcessorNode | null = null;
@@ -88,6 +90,26 @@ export class MaritimeLiveClient {
           },
           inputAudioTranscription: {}, 
           outputAudioTranscription: {},
+          tools: [{
+            functionDeclarations: [{
+              name: 'search_knowledge_base',
+              description: 'Search the ship\'s operational knowledge base for relevant documents. MUST be called for any question about procedures, regulations (SOLAS/COLREGs/MARPOL), ship logs, maintenance records, cargo manifests, safety protocols, crew operations, or any domain-specific maritime topic. Returns relevant text chunks from stored documents.',
+              parameters: {
+                type: Type.OBJECT,
+                properties: {
+                  query: {
+                    type: Type.STRING,
+                    description: 'A clear, keyword-rich semantic search query. Rephrase the user\'s question into a search-optimized form. Example: user says "what do I do if there\'s a fire?" → query should be "fire emergency response procedure safety protocol"'
+                  },
+                  category: {
+                    type: Type.STRING,
+                    description: 'Optional category to narrow results: regulations, procedures, logs, maintenance, cargo, navigation, safety, crew, emergency'
+                  }
+                },
+                required: ['query']
+              }
+            }]
+          }],
         },
         callbacks: {
           onopen: () => {
@@ -118,9 +140,11 @@ export class MaritimeLiveClient {
       });
       
       const session = await this.sessionPromise;
+      this.session = session;
       if (this.state === ConnectionState.DISCONNECTING || this.state === ConnectionState.DISCONNECTED) {
           await session.close();
           this.sessionPromise = null;
+          this.session = null;
           return;
       }
     } catch (error) {
@@ -132,6 +156,12 @@ export class MaritimeLiveClient {
 
   private handleMessage(message: LiveServerMessage) {
     if (this.state !== ConnectionState.CONNECTED || !this.eventHandlers) return;
+
+    // Handle tool calls from Gemini (RAG function calling)
+    if (message.toolCall) {
+      this.handleToolCall(message.toolCall);
+      return;
+    }
 
     try {
       if (message.serverContent?.interrupted) {
@@ -162,6 +192,77 @@ export class MaritimeLiveClient {
       }
     } catch (e) {
       console.error("Error processing message:", e);
+    }
+  }
+
+  /**
+   * Handles tool calls from Gemini Live (e.g. RAG search).
+   * Queries the Python RAG API and sends the result back to the session.
+   */
+  private async handleToolCall(toolCall: any) {
+    if (!this.session) {
+      console.warn('[MaritimeLiveClient] Tool call received but no active session');
+      return;
+    }
+
+    const functionResponses = [];
+
+    for (const call of toolCall.functionCalls || []) {
+      console.log(`[MaritimeLiveClient] Tool Call: ${call.name}(${JSON.stringify(call.args)})`);
+
+      if (call.name === 'search_knowledge_base') {
+        const result = await searchKnowledgeBase(call.args?.query, call.args?.category);
+
+        let contextText: string;
+        if (result.chunks.length > 0) {
+          // Build structured context with relevance ranking and synthesis instructions
+          const rankedChunks = result.chunks
+            .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+            .map((c, i) => {
+              const scoreTag = c.score !== undefined ? ` | Relevance: ${(c.score * 100).toFixed(0)}%` : '';
+              return `── DOCUMENT ${i + 1} ──\nSource: ${c.source}${scoreTag}\n\n${c.content}`;
+            })
+            .join('\n\n');
+
+          contextText = [
+            `KNOWLEDGE BASE RESULTS FOR: "${call.args?.query}"`,
+            `Found ${result.chunks.length} relevant document(s).\n`,
+            rankedChunks,
+            `\n── RESPONSE INSTRUCTIONS ──`,
+            `1. Synthesize information from ALL relevant documents above into a single coherent answer.`,
+            `2. If multiple documents provide complementary details, combine them.`,
+            `3. Cite the specific source document name when stating facts (e.g. "According to [source]...").`,
+            `4. If documents partially answer the question, say what IS known and what is missing.`,
+            `5. Do NOT add information that is not present in these documents — stay grounded.`,
+            `6. Prioritize higher-relevance documents but don't ignore lower-ranked ones if they add value.`,
+            `7. Keep the answer voice-optimized: clear, authoritative, and concise.`,
+          ].join('\n');
+        } else {
+          contextText = [
+            `KNOWLEDGE BASE RESULTS FOR: "${call.args?.query}"`,
+            `No relevant documents were found in the ship's knowledge base.`,
+            ``,
+            `FALLBACK INSTRUCTIONS:`,
+            `1. Answer using general maritime standards (SOLAS, COLREGs, MARPOL, ISM Code).`,
+            `2. Clearly state that this is general knowledge, not from ship-specific records.`,
+            `3. Suggest the user upload relevant documents to the knowledge base for better future answers.`,
+          ].join('\n');
+        }
+
+        functionResponses.push({
+          id: call.id,
+          name: call.name,
+          response: { result: contextText },
+        });
+      }
+    }
+
+    if (functionResponses.length > 0) {
+      try {
+        this.session.sendToolResponse({ functionResponses });
+      } catch (err) {
+        console.error('[MaritimeLiveClient] Failed to send tool response:', err);
+      }
     }
   }
 
@@ -237,6 +338,7 @@ export class MaritimeLiveClient {
         } catch (e) {}
         this.sessionPromise = null;
     }
+    this.session = null;
     this.state = ConnectionState.DISCONNECTED;
   }
 
