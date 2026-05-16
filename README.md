@@ -25,7 +25,6 @@ The system autonomously determines when and what to visualize based on the conve
 
 ### 🖥️ Immersive UI
 - **AI Core Visualizer:** A real-time Canvas 2D particle orb system with orbiting particles, scanning rings, waveform rings, and data stream lines — all responding live to audio levels and connection state (idle / listening / speaking / processing).
-- **3D Avatar (Secondary View):** A Ready Player Me GLB avatar with bone-level animation (head, arms, hands, spine) driven by audio RMS for lip-syncing, plus automatic eye blinking and state-aware gesturing.
 - **Night Ops Mode:** A full red-palette HUD mode (persisted in `localStorage`) for low-light bridge environments. Toggleable at runtime.
 - **Glassmorphism Design:** Dark-mode UI with scanline and grain overlays, designed for control room conditions.
 - **Admin Control Plane:** Manage the Knowledge Base (upload/delete `.txt` documents), monitor out-of-domain alerts, and toggle RAG mode live without restarting the session.
@@ -45,7 +44,6 @@ The system autonomously determines when and what to visualize based on the conve
 | **Video Generation** | `veo-3.1-fast-generate-preview` |
 | **Diagrams** | `mermaid` v11 |
 | **Charts** | `recharts` v3 |
-| **3D Rendering** | `@react-three/fiber` v9, `@react-three/drei` v10, `three` v0.182 |
 | **Audio** | Native Web Audio API with custom PCM pipeline |
 
 ---
@@ -81,29 +79,24 @@ When RAG mode is active, the Live session is configured with a `search_knowledge
 ## 📁 Project Structure
 
 ```
-src/
-├── components/
-│   ├── AiCoreVisualizer.tsx   # Canvas 2D particle orb — primary background scene
-│   ├── Avatar3D.tsx           # React Three Fiber RPM avatar with bone animation
-│   ├── AssetDisplay.tsx       # Overlay panel: renders diagram / chart / image / video
-│   ├── AdminPanel.tsx         # Knowledge Base management + system alerts
-│   ├── Header.tsx             # Top HUD: status, connection badge, night mode toggle
-│   ├── SidebarLogs.tsx        # Chat transcript + RAG mode + asset proposal controls
-│   └── ControlFooter.tsx      # Microphone connect/disconnect button
-├── hooks/
-│   ├── useMaritimeSession.ts  # Core session lifecycle, audio I/O, transcription
-│   ├── useAssetManager.ts     # Asset registry, queue, approve/dismiss flow
-│   └── useAudioAnalysis.ts    # AudioContext + AnalyserNode for RMS level tracking
-├── services/
-│   ├── client.ts              # MaritimeLiveClient class (WebSocket + RAG tool calling)
-│   ├── assets.ts              # AI asset generators: image, video, chart, diagram
-│   ├── rag.ts                 # External Python RAG API client (search + health check)
-│   ├── prompts.ts             # All system prompts, templates, and constants
-│   ├── audio.ts               # PCM utilities: downsample, decode, blob creation
-│   ├── config.ts              # Gemini SDK init + API key validation
-│   └── utils.ts               # retryWithBackoff, cleanJson, error message helpers
-├── types.ts                   # Shared TypeScript interfaces and enums
-└── App.tsx                    # Root: state orchestration, layout, effect wiring
+.
+├── frontend/                  # React Vite Application
+│   ├── src/
+│   │   ├── components/        # UI Components (AiCoreVisualizer, AdminPanel, etc.)
+│   │   ├── hooks/             # Custom React Hooks
+│   │   ├── services/          # API, WebSocket, and RAG clients
+│   │   ├── types.ts           # Shared TypeScript interfaces
+│   │   └── App.tsx            # Main Application Entry
+│   └── package.json
+│
+├── backend/
+│   └── rag/                   # Python FastAPI RAG Server
+│       ├── ingest.py          # Document embedding and indexing
+│       ├── rag_server.py      # Main FastAPI server
+│       ├── retrieval/         # Vector search logic
+│       └── requirements.txt
+│
+└── package.json               # Root monorepo workspace and scripts
 ```
 
 ---
@@ -123,25 +116,26 @@ src/
    cd maritime-ai-commander
    ```
 
-2. **Install dependencies**
+2. **Install dependencies and setup environments**
    ```bash
    npm install
+   npm run setup
    ```
+   > *Note: `npm run setup` automatically initializes both the React frontend and sets up a Python virtual environment for the backend.*
 
 3. **Configure environment**
-   Create a `.env` file in the project root:
+   Create a `.env` file in the `frontend` directory:
    ```env
    VITE_API_KEY=your_gemini_api_key_here
    VITE_RAG_API_URL=http://localhost:8000
    ```
    > `VITE_RAG_API_URL` defaults to `http://localhost:8000` if not set. The app operates normally without the RAG server — searches will return empty and the AI will fall back to general maritime standards.
 
-4. **Run the development server**
+4. **Run the application**
+   Launch both the React development server and the FastAPI backend concurrently:
    ```bash
-   npm run dev
+   npm run dev:all
    ```
-
----
 
 ## 🎮 Usage Guide
 
@@ -173,7 +167,7 @@ src/
 
 ## 🔧 Troubleshooting
 
-**No audio / avatar not responding?**
+**No audio / visualizer not responding?**
 - Ensure the browser has microphone permission.
 - If on macOS/iOS, the system auto-handles sample rate conversion — ensure no other app has exclusive control of the audio input.
 - Check browser console for `[MaritimeLiveClient]` state logs.
@@ -201,4 +195,4 @@ src/
 
 ---
 
-*Built with the Google Gemini API · React · Three.js*
+*Built with the Google Gemini API · React*
